@@ -1,0 +1,20 @@
+name: Native runner smoke test
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  verify:
+    runs-on: guplet-4vcpu
+    timeout-minutes: 2
+    steps:
+      - name: Verify an ephemeral toolbox runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_OS" = Linux
+          test "$RUNNER_ARCH" = X64
+          node --version
+          python3 --version
+          echo "Job executed on $RUNNER_NAME"

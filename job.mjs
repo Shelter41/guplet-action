@@ -10,7 +10,7 @@ const validID = id => /^[0-9a-f]{12}$/.test(id);
 const quote = s => "'" + s.replaceAll("'", "'\\''") + "'";
 const archive = '/tmp/guplet-src.tar.gz';
 
-function client(key, signal) {
+export function client(key, signal) {
   if (!key) throw new Error('Missing API key. Configure the repository secret before running CI.');
   return async (method, path, data, binary = false) => {
     const headers = {Authorization: 'Bearer ' + key};
