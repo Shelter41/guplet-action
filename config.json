@@ -1,0 +1,7 @@
+{
+  "api": "https://api.guplet.com/v1/gups",
+  "image": "toolbox",
+  "sizes": ["xs", "s", "m", "m4", "l"],
+  "maxMinutes": 60,
+  "partBytes": 16777216
+}

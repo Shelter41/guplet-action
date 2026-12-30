@@ -1,0 +1,26 @@
+name: guplet CI
+description: Run a checked-out Git commit in a fresh guplet microVM and remove it after the job
+inputs:
+  api-key:
+    description: guplet key from GitHub Actions secrets
+    required: true
+  run:
+    description: Bash commands to execute inside the gup
+    required: true
+  size:
+    description: guplet size available to your plan
+    required: true
+  timeout-minutes:
+    description: Maximum elapsed minutes for provisioning, upload and execution (1–60)
+    required: true
+  allow:
+    description: Comma-separated HTTPS destinations for dependencies. Omit for offline jobs.
+    required: false
+outputs:
+  gup-id:
+    description: ID of the temporary gup
+runs:
+  using: node24
+  main: main.mjs
+  post: cleanup.mjs
+  post-if: always()
