@@ -2,19 +2,25 @@ name: Native runner smoke test
 on:
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   verify:
     runs-on: guplet-4vcpu
     timeout-minutes: 2
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
       - name: Verify an ephemeral toolbox runner
         shell: bash
         run: |
           set -euo pipefail
           test "$RUNNER_OS" = Linux
           test "$RUNNER_ARCH" = X64
+          test -f action.yml
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           node --version
           python3 --version
           echo "Job executed on $RUNNER_NAME"

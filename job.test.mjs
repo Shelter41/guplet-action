@@ -132,3 +132,64 @@ printf "%s:it's CI" "$(cat app.txt)"`;
   assert.equal(await run({...job,command,allow:'registry.npmjs.org'}),0);
   assert.ok(calls.filter(([m]) => m === 'PUT').length > 1);
 });
+
+import { provision, registration } from './runner.mjs';
+
+for (const fail of [false, true]) {
+  test('native runner ' + (fail ? 'removes both resources after setup failure' : 'hands off only when online'), async t => {
+    const secret = 'one-time-jit-config';
+    const name = 'guplet-' + id;
+    const {job,calls} = setup(t, async (method,path,body) => {
+      if (!path) {
+        const create = JSON.parse(body);
+        assert.equal(create.size, 'm4');
+        assert.ok(create.egress.allow.includes('github.com'));
+        assert.equal(create.lifetimeSeconds, 300);
+        return Response.json(ready);
+      }
+      if (method === 'DELETE') return new Response(null,{status:204});
+      if (method === 'PUT') {
+        assert.ok(path.endsWith('mode=0600'));
+        assert.equal(await body.text(),secret);
+        return Response.json({bytesWritten: fail ? 0 : body.size});
+      }
+      assert.ok(!body.includes(secret));
+      assert.ok(!body.includes(job.key));
+      return new Response('{"t":"exit","code":0}\n');
+    });
+    const actions = [];
+    const github = async (method,path,data) => {
+      actions.push(method);
+      if (method==='POST') {
+        assert.equal(path,'/generate-jitconfig');
+        assert.deepEqual(data.labels,['guplet-4vcpu']);
+        assert.equal(data.name,name);
+        return {runner:{id:456}, encoded_jit_config:secret};
+      }
+      assert.equal(path,'/456');
+      return {name,status:'online'};
+    };
+    if (fail) {
+      await assert.rejects(provision({...job,github}),/Incomplete JIT/);
+      assert.deepEqual(actions,['POST','DELETE']);
+      assert.deepEqual(calls.at(-1),['DELETE','/'+id]);
+    } else {
+      assert.deepEqual(await provision({...job,github}),{id,name,runnerID:456});
+      assert.deepEqual(actions,['POST','GET']);
+      assert.ok(!calls.some(([method])=>method==='DELETE'));
+    }
+  });
+}
+test('registration confines the credential to GitHub and handles consumed runners',async t=>{
+  assert.throws(()=>registration('org/..','token'));
+  assert.throws(()=>registration('org/project',''));
+  t.mock.method(globalThis,'fetch',async(url,opts)=>{
+    assert.equal(url,'https://api.github.com/repos/org/project/actions/runners/456');
+    assert.equal(opts.headers.Authorization,'Bearer token');
+    assert.equal(opts.redirect,'error');
+    return new Response('private error',{status:404});
+  });
+  const github=registration('org/project','token');
+  await assert.rejects(github('GET','/456'),e=>e.message.includes('404')&&!e.message.includes('private error'));
+  await github('DELETE','/456');
+});

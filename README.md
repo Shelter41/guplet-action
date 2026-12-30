@@ -1,49 +1,56 @@
 # guplet CI
 
-Run a trusted GitHub repository's tests in a fresh Linux microVM. The GitHub-hosted
-runner checks out your commit and sends a compressed Git archive to guplet. The
-test command runs inside the toolbox gup with Bash, Node.js, Python and Git.
-Normal GitHub runner charges and guplet usage apply.
+Run a trusted repository's tests in a fresh Linux microVM. The
+[CI menu](https://console.guplet.com/ci) generates a workflow pinned to a
+commit of this Action. GitHub-hosted runner minutes and guplet usage apply.
 
-## Setup
+## Native GitHub runner
 
-1. Open CI in the [guplet console](https://console.guplet.com/ci).
-2. Save the guplet API key as a GitHub Actions repository secret named
-   `GUPLET_API_KEY`. Use **Create CI key** to issue a dedicated expiring key per repository. Set a lifetime USD cap if desired. The key can create temporary toolbox gups and operate only on the gups it creates.
-3. Download the generated workflow and commit it as `.github/workflows/guplet.yml`
-   on the default branch. If using the local package, unzip it at the repository
-   root and commit the included `.github/actions/guplet` files as well.
-4. In GitHub, select **Actions → guplet CI → Run workflow**. Start with the smoke
-   test, then set your own commands, timeout, size and dependency hosts.
+1. In **CI**, choose **Native runner**. Start with the smoke test.
+2. Create an expiring guplet CI key for this repository, optionally with a lifetime
+   USD budget. Save it as the Actions secret `GUPLET_API_KEY`.
+3. Provide a [runner registration token](https://docs.github.com/en/rest/actions/self-hosted-runners#create-configuration-for-a-just-in-time-runner-for-a-repository)
+   as `GUPLET_RUNNER_TOKEN`. Use a fine-grained token restricted to this repository
+   with **Administration → Read and write**. Alternatively pass a GitHub App
+   installation token with that permission to the setup step's `github-token` input.
+   The default workflow token lacks this permission.
+4. Download the generated workflow, commit it as `.github/workflows/guplet.yml`
+   on the default branch and choose **Actions → guplet CI → Run workflow**.
 
-Use a Linux runner and `actions/checkout` with `persist-credentials: false`.
-Protect workflow changes and restrict runs to trusted commits. A workflow that can
-access your repository secret can also send it elsewhere. Never run untrusted
-pull request code with secrets. The Action sends the tracked content of HEAD,
-including tracked secrets, subject to Git archive attributes. It excludes the
-Git database, untracked files, submodule contents, and materialized Git LFS data.
-The runner environment and Actions secrets are not forwarded to the guest.
+Use a trusted private repository. Protect workflow changes and access to secrets.
+Never run untrusted pull request code on this runner. Reserve the label
+`guplet-4vcpu` for this workflow. Other jobs with that label could claim the VM.
+The workflow serializes runs and checks the assigned name before checkout.
 
-## Inputs
+A hosted setup job creates an m4 toolbox gup, verifies the upstream GitHub runner
+download and registers a one-job runner. Only a JIT configuration goes to the VM.
+The test job uses `runs-on: guplet-4vcpu` and ordinary GitHub steps, including checkout
+with read-only contents access. A hosted cleanup job requests deletion even if tests
+fail. The VM lifetime includes setup and queue time. It limits resource use if a job
+is cancelled or a runner is lost. GitHub can leave a job queued if its runner
+disappears before assignment. Cancel that run before retrying.
+
+## Direct Bash mode
+
+Choose **Bash in a gup** for smaller sizes or to use only `GUPLET_API_KEY`.
+A GitHub-hosted Linux runner checks out the commit and uploads a Git archive of HEAD.
+This includes tracked secrets and excludes the Git database, untracked files,
+submodule contents and materialized Git LFS data. The guest runs Bash with
+`CI=true`, errexit and pipefail. The Action streams output, preserves the exit
+status, fails on a missing exit frame and never retries a command. It requests
+deletion in a finally block and retries interrupted cleanup in its post step.
+
+## Inputs and outputs
 
 | Input | Value |
 | --- | --- |
-| `api-key` | Required. A repository secret with create, upload, exec and delete access. |
-| `run` | Required. Bash commands from the root of the extracted tree, with `CI=true`, errexit and pipefail. |
-| `size` | Required. A named gup size allowed by your plan. |
-| `timeout-minutes` | Required. 1–60 whole minutes for provisioning, transfer and execution combined. |
-| `allow` | Optional comma-separated dependency domains. Omit for offline tests. |
+| `mode` | `runner` provisions, `cleanup` deletes, `run` (default) executes Bash directly. |
+| `api-key` | Required in every mode. Use the same CI key for provision and cleanup. |
+| `github-token` | Required for runner registration only. |
+| `gup-id` | Required for cleanup. Use the provisioning job's output. |
+| `run`, `size` | Required in direct mode. Bash commands and a named gup size. |
+| `timeout-minutes` | Required for runner and direct modes. 1–60 whole minutes. |
+| `allow` | Optional comma-separated dependency hosts. Native runners also allow GitHub endpoints. |
 
-## Results and cleanup
-
-The Action streams stdout and stderr, reports the command exit code and sets the
-`gup-id` output. A missing exit frame, upload failure, capacity refusal, or timeout
-fails the step. There is no automatic retry of test commands. Cleanup requests
-deletion even on failure. The post step retries interrupted cleanup, and the gup's
-lifetime deadline limits how long it can survive if the runner disappears.
-Copy any required artifacts out yourself before your command exits.
-
-## Test locally
-
-Run `node --test job.test.mjs` with Node.js 24, Git and tar. Tests use a temporary
-repository and a simulated API, with no API key or billable work.
+Outputs are `gup-id` at creation and `runner-name` for native runners.
+Use Node.js 24, Git and tar to run `node --test job.test.mjs` locally without credentials.

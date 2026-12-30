@@ -1,24 +1,29 @@
 name: guplet CI
-description: Run a checked-out Git commit in a fresh guplet microVM and remove it after the job
+description: Provision a one-job GitHub runner or run a Bash command in a fresh guplet microVM
 inputs:
   api-key:
-    description: guplet key from GitHub Actions secrets
+    description: Expiring guplet CI key
     required: true
+  mode:
+    description: runner provisions a native runner, cleanup deletes its gup, run executes Bash directly
+    default: run
+  github-token:
+    description: Repository token with Administration write (runner mode only)
+  gup-id:
+    description: Output of the provisioning step (cleanup mode only)
   run:
-    description: Bash commands to execute inside the gup
-    required: true
+    description: Bash commands to execute inside the gup (run mode only)
   size:
-    description: guplet size available to your plan
-    required: true
+    description: Named size available to your plan (run mode only)
   timeout-minutes:
-    description: Maximum elapsed minutes for provisioning, upload and execution (1–60)
-    required: true
+    description: Gup lifetime including setup and execution, 1–60 (runner and run modes)
   allow:
-    description: Comma-separated HTTPS destinations for dependencies. Omit for offline jobs.
-    required: false
+    description: Comma-separated dependency domains, in addition to GitHub endpoints for native runners
 outputs:
   gup-id:
     description: ID of the temporary gup
+  runner-name:
+    description: Registered single-use runner name (runner mode)
 runs:
   using: node24
   main: main.mjs
