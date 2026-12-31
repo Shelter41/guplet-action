@@ -1,15 +1,35 @@
 # guplet CI
 
-Run a trusted repository's tests in a fresh Linux microVM. The
-[CI menu](https://console.guplet.com/ci) generates a workflow pinned to a
-commit of this Action. GitHub-hosted runner minutes and guplet usage apply.
+## Choose how to run your workflow
+
+For a private repository on a team with access to size m4, open
+[CI](https://console.guplet.com/ci) as an admin. Select **Repository** or
+**Organization**, choose **Connect GitHub**, select trusted repositories and
+confirm the team, optional spending cap and dependency domains. Then set the job label.
+
+```yaml
+runs-on: guplet-4vcpu
+```
+
+The [managed GitHub App](https://console.guplet.com/docs#github-actions)
+handles registration and cleanup. You need no guplet workflow secret or setup job.
+Choose this for standard GitHub steps. Each runner has 4 vCPU, 4 GiB and a
+60-minute lifetime including startup. Protect workflows and review who can trigger them.
+
+## Standalone Action
+
+This repository provides the alternative for teams that want to coordinate
+jobs themselves or run Bash on a smaller size. Open **CI → Standalone Action**
+to generate a pinned workflow. GitHub-hosted runner minutes and guplet usage apply.
+Use a dedicated [CI key](https://console.guplet.com/docs#ci-keys). Keep each
+runner label exclusive to one provisioning method in a repository.
 
 ## Native GitHub runner
 
-1. In **CI**, choose **Native runner**. Start with the smoke test.
+1. In **CI → Standalone Action**, choose **Native runner**. Start with the smoke test.
 2. Create an expiring guplet CI key for this repository, optionally with a lifetime
    USD budget. Save it as the Actions secret `GUPLET_API_KEY`.
-3. Provide a [runner registration token](https://docs.github.com/en/rest/actions/self-hosted-runners#create-configuration-for-a-just-in-time-runner-for-a-repository)
+3. Provide a [token for runner registration](https://docs.github.com/en/rest/actions/self-hosted-runners#create-configuration-for-a-just-in-time-runner-for-a-repository)
    as `GUPLET_RUNNER_TOKEN`. Use a fine-grained token restricted to this repository
    with **Administration → Read and write**. Alternatively pass a GitHub App
    installation token with that permission to the setup step's `github-token` input.
